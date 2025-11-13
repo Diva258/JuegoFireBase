@@ -28,14 +28,17 @@ public class MeteoriteSpawner : MonoBehaviour
     private int score = 0;
     private List<GameObject> meteorites = new List<GameObject>();
 
+    // 🧠 Prevents multiple death uploads
+    private bool hasDied = false;
+
     void Start()
     {
+        hasDied = false;
         UpdateScoreUI();
     }
 
     void Update()
     {
-        // Spawn meteorites
         timer += Time.deltaTime;
         if (timer >= spawnInterval)
         {
@@ -43,7 +46,6 @@ public class MeteoriteSpawner : MonoBehaviour
             timer = 0f;
         }
 
-        // Update meteorites
         for (int i = meteorites.Count - 1; i >= 0; i--)
         {
             GameObject meteor = meteorites[i];
@@ -53,14 +55,16 @@ public class MeteoriteSpawner : MonoBehaviour
                 continue;
             }
 
-            // Score zone
-            if (meteor.transform.position.y <= scoreZoneY)
+            Meteorite meteorScript = meteor.GetComponent<Meteorite>();
+
+            // ✅ Add score once per meteorite passing the scoring zone
+            if (meteor.transform.position.y <= scoreZoneY && meteorScript != null && !meteorScript.hasScored)
             {
                 AddPoints(points);
-                points = 0;
+                meteorScript.hasScored = true;
             }
 
-            // Destroy off-screen
+            // ✅ Destroy off-screen
             if (meteor.transform.position.y <= destroyY)
             {
                 Destroy(meteor);
@@ -68,12 +72,16 @@ public class MeteoriteSpawner : MonoBehaviour
                 continue;
             }
 
-            // Collision with player
-            Collider2D meteorCol = meteor.GetComponent<Collider2D>();
-            Collider2D playerCol = GameObject.FindWithTag("Player")?.GetComponent<Collider2D>();
-            if (meteorCol != null && playerCol != null && meteorCol.IsTouching(playerCol))
+            // ✅ Collision detection with player (only once)
+            if (!hasDied)
             {
-                _ = PlayerHit();
+                Collider2D meteorCol = meteor.GetComponent<Collider2D>();
+                Collider2D playerCol = GameObject.FindWithTag("Player")?.GetComponent<Collider2D>();
+                if (meteorCol != null && playerCol != null && meteorCol.IsTouching(playerCol))
+                {
+                    hasDied = true;
+                    _ = PlayerHit();
+                }
             }
         }
     }
@@ -84,6 +92,9 @@ public class MeteoriteSpawner : MonoBehaviour
         Vector3 spawnPos = new Vector3(randomX, ySpawn, 0f);
 
         GameObject meteor = Instantiate(meteoritePrefab, spawnPos, Quaternion.identity);
+
+        if (meteor.GetComponent<Meteorite>() == null)
+            meteor.AddComponent<Meteorite>();
 
         Rigidbody2D rb = meteor.GetComponent<Rigidbody2D>();
         if (rb == null) rb = meteor.AddComponent<Rigidbody2D>();
@@ -108,21 +119,24 @@ public class MeteoriteSpawner : MonoBehaviour
             scoreText.text = "Score: " + score;
     }
 
-private async Task PlayerHit()
-{
-    // Use username from Menu scene
-    string usernameToSubmit = PlayerData.username;
-
-    if (firestore != null)
+    private async Task PlayerHit()
     {
-        await firestore.SubmitScore(usernameToSubmit, score);
-    }
-    else
-    {
-        Debug.LogWarning("FirestoreHighScore reference is missing!");
-    }
+        string usernameToSubmit = PlayerData.username;
 
-    SceneManager.LoadScene("Muerte");
-}
+        if (firestore != null)
+        {
+            await firestore.SubmitScore(usernameToSubmit, score);
+        }
+        else
+        {
+            Debug.LogWarning("FirestoreHighScore reference is missing!");
+        }
 
+        PlayerData.lastScore = score;
+
+        // 🕐 Small delay to ensure upload completes before scene load
+        await Task.Delay(400);
+
+        SceneManager.LoadScene("Muerte");
+    }
 }
