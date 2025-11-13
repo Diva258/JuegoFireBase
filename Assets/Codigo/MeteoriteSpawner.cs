@@ -1,6 +1,8 @@
 using UnityEngine;
 using TMPro;
 using UnityEngine.SceneManagement;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 public class MeteoriteSpawner : MonoBehaviour
 {
@@ -17,17 +19,62 @@ public class MeteoriteSpawner : MonoBehaviour
 
     [Header("UI")]
     public TMP_Text scoreText;
+    public TMP_InputField usernameInput;
+
+    [Header("Firestore")]
+    public FirestoreHighScore firestore;
 
     private float timer = 0f;
     private int score = 0;
+    private List<GameObject> meteorites = new List<GameObject>();
+
+    void Start()
+    {
+        UpdateScoreUI();
+    }
 
     void Update()
     {
+        // Spawn meteorites
         timer += Time.deltaTime;
         if (timer >= spawnInterval)
         {
             SpawnMeteorite();
             timer = 0f;
+        }
+
+        // Update meteorites
+        for (int i = meteorites.Count - 1; i >= 0; i--)
+        {
+            GameObject meteor = meteorites[i];
+            if (meteor == null)
+            {
+                meteorites.RemoveAt(i);
+                continue;
+            }
+
+            // Score zone
+            if (meteor.transform.position.y <= scoreZoneY)
+            {
+                AddPoints(points);
+                points = 0;
+            }
+
+            // Destroy off-screen
+            if (meteor.transform.position.y <= destroyY)
+            {
+                Destroy(meteor);
+                meteorites.RemoveAt(i);
+                continue;
+            }
+
+            // Collision with player
+            Collider2D meteorCol = meteor.GetComponent<Collider2D>();
+            Collider2D playerCol = GameObject.FindWithTag("Player")?.GetComponent<Collider2D>();
+            if (meteorCol != null && playerCol != null && meteorCol.IsTouching(playerCol))
+            {
+                _ = PlayerHit();
+            }
         }
     }
 
@@ -38,65 +85,44 @@ public class MeteoriteSpawner : MonoBehaviour
 
         GameObject meteor = Instantiate(meteoritePrefab, spawnPos, Quaternion.identity);
 
-        // Rigidbody2D
         Rigidbody2D rb = meteor.GetComponent<Rigidbody2D>();
         if (rb == null) rb = meteor.AddComponent<Rigidbody2D>();
         rb.gravityScale = meteoriteGravity;
 
-        // Collider2D as trigger
         Collider2D col = meteor.GetComponent<Collider2D>();
         if (col == null) col = meteor.AddComponent<CircleCollider2D>();
         col.isTrigger = true;
 
-        // Add MeteoriteBehavior
-        MeteoriteBehavior behavior = meteor.AddComponent<MeteoriteBehavior>();
-        behavior.Setup(this, points, scoreZoneY, destroyY);
+        meteorites.Add(meteor);
     }
 
     public void AddPoints(int value)
     {
         score += value;
+        UpdateScoreUI();
+    }
+
+    private void UpdateScoreUI()
+    {
         if (scoreText != null)
             scoreText.text = "Score: " + score;
     }
+
+private async Task PlayerHit()
+{
+    // Use username from Menu scene
+    string usernameToSubmit = PlayerData.username;
+
+    if (firestore != null)
+    {
+        await firestore.SubmitScore(usernameToSubmit, score);
+    }
+    else
+    {
+        Debug.LogWarning("FirestoreHighScore reference is missing!");
+    }
+
+    SceneManager.LoadScene("Muerte");
 }
 
-public class MeteoriteBehavior : MonoBehaviour
-{
-    private MeteoriteSpawner spawner;
-    private int points;
-    private float scoreZoneY;
-    private float destroyY;
-    private bool scored = false;
-
-    public void Setup(MeteoriteSpawner spawnerRef, int pointsValue, float scoreY, float destroyYPos)
-    {
-        spawner = spawnerRef;
-        points = pointsValue;
-        scoreZoneY = scoreY;
-        destroyY = destroyYPos;
-    }
-
-    void Update()
-    {
-        // Score points if it passes the score zone
-        if (!scored && transform.position.y <= scoreZoneY)
-        {
-            spawner.AddPoints(points);
-            scored = true;
-        }
-
-        // Destroy off-screen
-        if (transform.position.y <= destroyY)
-            Destroy(gameObject);
-    }
-
-    private void OnTriggerEnter2D(Collider2D other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            // Load death scene
-            SceneManager.LoadScene("Muerte");
-        }
-    }
 }

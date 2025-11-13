@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "39815542741",
+    "firebase_url": "https://taller-6398b-default-rtdb.firebaseio.com",
+    "project_id": "taller-6398b",
+    "storage_bucket": "taller-6398b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:39815542741:android:cf3fe30100132a30056f5c",
+        "android_client_info": {
+          "package_name": "com.diva.arcadefall"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjZcZrLZBU0h0PXzPnbpMxJ0GlQp1z3m4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
